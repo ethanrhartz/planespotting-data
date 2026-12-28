@@ -131,7 +131,7 @@ def types(seen, db, models):
         # A right type with a wrong size class, so that the app trusts it.
         or sources[plane] > 1 and seen[plane][2] not in ('', 'A0', usual.get(kind))
     }
-    return best, tell, usual
+    return best, tell, usual, sources
 
 
 def owners(days, airlines):
@@ -204,13 +204,24 @@ def main(folder):
     seen = {plane: seen[plane] for plane in flown_by if plane in seen}
     db = database(folder / 'aircraft.zip')
     models = registry(folder / 'registry.zip')
-    best, tell, usual = types(seen, db, models)
+    best, tell, usual, sources = types(seen, db, models)
 
-    fleets = collections.defaultdict(set)
+    # One plane of a type in a large fleet, known from one source only, is more
+    # likely a mistake than a new type.
+    count = collections.defaultdict(collections.Counter)
+    sure = set()
     for plane, kind in best.items():
-        size = seen[plane][2]
-        if size in ('', 'A0', usual.get(kind)) or plane in tell:
-            fleets[flown_by[plane]].add(kind)
+        if seen[plane][2] in ('', 'A0', usual.get(kind)) or plane in tell:
+            count[flown_by[plane]][kind] += 1
+            if sources[plane] > 1:
+                sure.add((flown_by[plane], kind))
+    fleets = {
+        airline: [
+            kind for kind, n in kinds.items()
+            if n > 1 or kinds.total() < 30 or (airline, kind) in sure
+        ]
+        for airline, kinds in count.items()
+    }
 
     out = {
         'routes.csv': list(routes(days, airlines)),
