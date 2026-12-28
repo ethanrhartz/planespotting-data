@@ -1,0 +1,57 @@
+name: Daily lists
+
+on:
+  schedule:
+    # The tracks of a day are online at about 03:30 UTC. The later runs do
+    # nothing when the first one worked.
+    - cron: '20 4 * * *'
+    - cron: '20 8 * * *'
+    - cron: '20 14 * * *'
+  push:
+    branches: [main]
+    paths: ['*.py', '*.sh', 'data/**', '.github/workflows/daily.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: lists
+
+jobs:
+  lists:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get the days that were read before
+        run: |
+          git fetch --depth 1 origin lists:refs/remotes/origin/lists && git worktree add ../lists origin/lists || mkdir ../lists
+          rm -f ../lists/.git
+      - name: Read new days and make the lists
+        env:
+          AGAIN: ${{ github.event_name != 'schedule' }}
+        run: ./update.sh ../lists
+      - name: Put the lists online
+        run: |
+          cd ../lists
+          rm -f registry.zip
+          cp "$GITHUB_WORKSPACE/LISTS.md" README.md
+          git init -q -b lists
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git commit -qm "Lists up to $(python3 -c 'import json; print(json.load(open("info.json"))["newest day"])')"
+          # One commit without history, so the repository stays small.
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" lists
+      - name: Note the day
+        # GitHub stops the schedule of a repository without commits for 60 days.
+        run: |
+          git worktree prune
+          cp ../lists/info.json status.json
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add status.json
+          git diff --cached --quiet && exit 0
+          git commit -qm "Lists up to $(python3 -c 'import json; print(json.load(open("status.json"))["newest day"])')"
+          git pull -q --rebase origin main && git push -q origin HEAD:main
