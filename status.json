@@ -1,12 +1,12 @@
 {
-  "newest day": "2026-12-27",
+  "newest day": "2026-12-28",
   "days": 15,
   "planes in the aircraft database": 440279,
   "planes in the FAA registry": 320216,
   "lines": {
-    "routes.csv": 90700,
-    "types.csv": 3095,
-    "fleets.csv": 2072,
-    "partners.csv": 754
+    "routes.csv": 90507,
+    "types.csv": 3092,
+    "fleets.csv": 2068,
+    "partners.csv": 752
   }
 }
