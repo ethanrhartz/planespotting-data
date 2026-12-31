@@ -10,6 +10,7 @@ from public data every night. They are on the
 | `types.csv` | Plane types that are missing or wrong in the live data |
 | `fleets.csv` | The plane types each airline was seen flying |
 | `partners.csv` | Which larger airline a regional airline flies for, by flight number or plane |
+| `charters.csv` | Operators, such as charter companies, and flight numbers that hardly ever fly the same route again |
 
 Routes are worked out from where planes took off and landed. They can be wrong
 or missing, so do not use them for real flying.

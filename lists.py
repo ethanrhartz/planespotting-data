@@ -4,6 +4,7 @@ routes.csv    every route a flight number really flew in the last days
 types.csv     plane types that are missing or wrong in the live data
 fleets.csv    the types each airline was seen flying
 partners.csv  which airline a regional airline flies for
+charters.csv  operators and flight numbers without a fixed route
 """
 import collections
 import csv
@@ -50,6 +51,29 @@ def routes(days, airlines):
             when = f'/{start % 86400 // 600 * 10}' if len(legs[call]) > 1 else ''
             found.append((ago, f'{a}-{b}/{ago}{when}'))
         yield call + ',' + ' '.join(text for _, text in sorted(found))
+
+
+def charters(days, airlines):
+    """'JTL' for an operator whose flight numbers hardly ever fly the same
+    route again, such as a charter company, and 'UAL2901' for one such number
+    of an airline. Their next flight cannot be known from the last ones."""
+    seen = collections.defaultdict(lambda: collections.defaultdict(set))
+    for day, path in days.items():
+        for call, a, b, *_ in rows(path):
+            if a and b and a != b and call[:3] in airlines:
+                seen[call][a, b].add(day)
+    flights, again = collections.Counter(), collections.Counter()
+    for call, legs in seen.items():
+        for when in legs.values():
+            flights[call[:3]] += len(when)
+            if len(when) > 1:
+                again[call[:3]] += len(when)
+    without = {code for code, n in flights.items() if again[code] / n < 0.4}
+    yield from sorted(without)
+    for call, legs in sorted(seen.items()):
+        if call[:3] not in without and len(legs) >= 4:
+            if all(len(when) == 1 for when in legs.values()):
+                yield call
 
 
 def planes(files):
@@ -228,9 +252,12 @@ def main(folder):
         'types.csv': [f'{p},{k}' for p, k in sorted(tell.items())],
         'fleets.csv': [f'{a},{" ".join(sorted(f))}' for a, f in sorted(fleets.items())],
         'partners.csv': list(partners(days)),
+        'charters.csv': list(charters(days, airlines)),
     }
     # A list that is suddenly tiny is a mistake. The old ones stay online.
-    if len(out['routes.csv']) < 20000 or len(out['partners.csv']) < 100:
+    known = [line for line in out['charters.csv'] if len(line) == 3]
+    if (len(out['routes.csv']) < 20000 or len(out['partners.csv']) < 100
+            or not 100 < len(known) < 1500 or {'AAL', 'DAL', 'SWA', 'UAL'} & set(known)):
         sys.exit(f'Too short: { {k: len(v) for k, v in out.items()} }')
     for name, lines in out.items():
         head = f'#{newest}\n'
